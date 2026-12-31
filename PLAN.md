@@ -147,3 +147,4 @@ A Unity version would be a rewrite in C#, to try after the web game is fun. It m
 - Milestone 1 uses esbuild for the build and Node's test runner (not Vite and Vitest), because packages could not be installed when it was written. Either can be swapped in later.
 - Milestones 1 and 2 are built. Cards are in `src/data/cards.json`, balance in `src/data/config.json`.
 - Commands: `npm test`, `npm run typecheck`, `npm run build`, `npm run e2e`.
+- The 2D board draws tiles as raised blocks in CSS, with the water as a surface at its level. Each tile shows its height and how many turns until it floods, and tapping a turn in the tide forecast shows the board at that tide. three.js still waits for milestone 5.

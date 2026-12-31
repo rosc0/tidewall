@@ -8,6 +8,12 @@ export const waterAt = (config: Config, turn: number) => config.tide[turn % conf
 export const isFlooded = (s: GameState, p: Point, turn = s.turn) =>
   s.heights[p.y][p.x] < waterAt(s.config, turn);
 
+/** Turns until a tile floods: 0 if it is under water now, null if it stays dry for the whole forecast. */
+export function floodsIn(s: GameState, p: Point): number | null {
+  for (let i = 0; i <= s.config.forecastTurns; i++) if (isFlooded(s, p, s.turn + i)) return i;
+  return null;
+}
+
 export function createGame(config: Config, cards: Cards, level: Level, seed = 1): GameState {
   const [draw, nextSeed] = shuffle(config.deck, seed);
   const features: GameState['features'] = {};

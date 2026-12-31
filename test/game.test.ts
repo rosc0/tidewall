@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import cardData from '../src/data/cards.json' with { type: 'json' };
 import config from '../src/data/config.json' with { type: 'json' };
 import level from '../src/data/level.json' with { type: 'json' };
-import { canPlay, createGame, intents, isFlooded, reduce, waterAt } from '../src/rules/game.ts';
+import { canPlay, createGame, floodsIn, intents, isFlooded, reduce, waterAt } from '../src/rules/game.ts';
 import { validate } from '../src/rules/validate.ts';
 import type { Cards, Config, GameState, Level, Point } from '../src/rules/types.ts';
 
@@ -111,4 +111,12 @@ test('the shipped level is lost by doing nothing', () => {
 
 test('towers cannot block the landing beach', () => {
   assert.equal(canPlay({ ...game(), hand: ['arrowTower'] }, 0, { x: 0, y: 0 }), false);
+});
+
+test('flood countdown matches the forecast', () => {
+  const at = { x: 0, y: 0 };
+  const c = { ...cfg, tide: [0, 0, 2, 0, 3], forecastTurns: 3 };
+  assert.equal(floodsIn(game(flat(undefined, 1), c), at), 2);
+  assert.equal(floodsIn(game(flat(undefined, 2), c), at), null, 'beyond the forecast stays hidden');
+  assert.equal(floodsIn(game(flat(undefined, 1), { ...c, tide: [2] }), at), 0);
 });

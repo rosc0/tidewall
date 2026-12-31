@@ -22,8 +22,12 @@ for (const [name, viewport] of Object.entries(sizes)) {
     const card = page.locator('[data-card="dredge"]');
 
     assert.equal(await page.locator('[data-card]').count(), 5);
+    await press(tile);
+    await page.getByText('Height 2. Dry for the next 3 turns.').waitFor();
+
     await press(card);
     await press(tile);
+    await page.getByText('Height 2 → 1. Dry for the next 3 turns.').waitFor();
     assert.equal(await page.getByTestId('energy').textContent(), '⚡ 3', 'first tap only previews');
     await press(tile);
     assert.equal(await page.getByTestId('energy').textContent(), '⚡ 2');
@@ -31,6 +35,14 @@ for (const [name, viewport] of Object.entries(sizes)) {
     await press(page.getByRole('button', { name: 'End turn' }));
     assert.equal(await page.getByTestId('turn').textContent(), 'Turn 2');
     assert.equal(await page.locator('[data-card]').count(), 5);
+
+    // Water reaches 2 three turns from here, which covers the dredged tile.
+    await press(page.getByTestId('tide-3'));
+    assert.match(await tile.getAttribute('class'), /flooded/, 'peeking shows the later tide');
+    await press(page.getByTestId('tide-0'));
+    assert.doesNotMatch(await tile.getAttribute('class'), /flooded/);
+    await press(tile);
+    await page.getByText('Height 1. Floods in 3 turns.').waitFor();
 
     const overflow = await page.evaluate(() => ({
       x: document.documentElement.scrollWidth - innerWidth,
