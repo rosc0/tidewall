@@ -1,0 +1,7 @@
+{
+  "actionsPerTurn": 2,
+  "lighthouseHp": 3,
+  "forecastTurns": 3,
+  "maxHeight": 3,
+  "tide": [0, 0, 1, 1, 2, 2, 1, 1]
+}
