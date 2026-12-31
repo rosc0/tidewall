@@ -16,13 +16,14 @@ export type Cards = Record<string, Card>;
 export interface Config {
   energy: number; handSize: number; startWood: number; startStone: number;
   lighthouseHp: number; raiderHp: number; towerHp: number; towerRange: number; towerDamage: number;
-  forecastTurns: number; maxHeight: number; tide: number[]; deck: string[];
+  digTurns: number; forecastTurns: number; maxHeight: number; tide: number[]; deck: string[];
 }
 export interface Spawn { turn: number; x: number }
 export interface Level {
   heights: number[][]; lighthouse: Point; forests: Point[]; rocks: Point[]; spawns: Spawn[];
 }
-export interface Raider extends Point { id: number; hp: number }
+/** dig: turns already spent digging through the ledge in front. */
+export interface Raider extends Point { id: number; hp: number; dig?: number }
 export interface Tower extends Point { hp: number }
 export interface GameState {
   config: Config; cards: Cards; lighthouse: Point; heights: number[][];

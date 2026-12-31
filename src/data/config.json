@@ -8,6 +8,7 @@
   "towerHp": 2,
   "towerRange": 2,
   "towerDamage": 1,
+  "digTurns": 2,
   "forecastTurns": 3,
   "maxHeight": 3,
   "tide": [0, 0, 1, 1, 2, 2, 1, 1],

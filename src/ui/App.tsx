@@ -48,6 +48,11 @@ export function App() {
   }
 
   function describe(at: Point) {
+    const digger = plan.find((i) => i.type === 'dig' && game.raiders.some((r) => r.id === i.id && same(r, at)));
+    if (digger?.type === 'dig') {
+      const left = `${digger.turns} turn${digger.turns > 1 ? 's' : ''} left`;
+      return digger.result.delta < 0 ? `Raider digging down a wall, ${left}.` : `Raider building a ramp up, ${left}.`;
+    }
     const turns = floodsIn(view, at);
     const change = delta ? `${game.heights[at.y][at.x]} → ` : '';
     const flood = turns === null ? `Dry for the next ${config.forecastTurns} turns.`
@@ -91,7 +96,7 @@ export function App() {
             const classes = ['tile', `h${height}`, flooded && 'flooded',
               selected !== null && canPlay(game, selected, at) && 'valid', inRange && 'range', chosen && 'selected'];
             const contents = same(at, game.lighthouse) ? '🗼'
-              : raider ? (shot && !intent ? '💥' : `⚔${intent && intent.type !== 'wait' ? arrow(raider, intent.to) : ''}`)
+              : raider ? (shot && !intent ? '💥' : `${intent?.type === 'dig' ? '⛏' : '⚔'}${intent && intent.type !== 'wait' ? arrow(raider, intent.to) : ''}`)
               : tower ? '🏹'
               : feature === 'forest' ? '🌲'
               : feature === 'rock' ? '🪨'
@@ -100,7 +105,7 @@ export function App() {
               <button key={keyOf(at)} data-testid={`tile-${x}-${y}`} data-height={game.heights[y][x]}
                 style={{ '--level': flooded ? water - WATER_DIP : height, '--depth': water - height } as React.CSSProperties}
                 className={classes.filter(Boolean).join(' ')} onClick={() => tap(at)}
-                aria-label={`Column ${x + 1}, row ${y + 1}, height ${height}${floods === 0 ? ', flooded' : floods ? `, floods in ${floods}` : ''}${raider ? ', raider' : ''}${tower ? ', tower' : ''}${feature ? `, ${feature}` : ''}`}>
+                aria-label={`Column ${x + 1}, row ${y + 1}, height ${height}${floods === 0 ? ', flooded' : floods ? `, floods in ${floods}` : ''}${raider ? (intent?.type === 'dig' ? ', raider digging' : ', raider') : ''}${tower ? ', tower' : ''}${feature ? `, ${feature}` : ''}`}>
                 <span className={raider ? 'piece raider' : 'piece'}>{contents}</span>
                 {(raider || tower) && <i>{'●'.repeat((raider ?? tower)!.hp)}{shot ? ' 🎯' : ''}</i>}
                 {floods !== null && floods > 0 && !flooded && <em>{raider || tower ? '' : '💧'}{floods}</em>}

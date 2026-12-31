@@ -33,22 +33,37 @@ function neighbours(s: GameState, p: Point): Point[] {
     .filter((n) => n.y >= 0 && n.y < s.heights.length && n.x >= 0 && n.x < s.heights[0].length);
 }
 
-/** Cost to reach the lighthouse. Water, forest and rock block; a tower counts as a long detour. */
+/** More than any walk around the board, so raiders dig only when there is no other way. */
+const DIG_COST = 10000;
+/** Per tile of top-level ground, so raiders dig out the lane rather than ramp up and walk along the banks. */
+const HIGH_COST = 50;
+
+/** Cost of stepping between neighbours. Raiders walk level or down; each level up must be dug. A tower is a long detour. */
+function stepCost(s: GameState, from: Point, to: Point): number {
+  if (same(to, s.lighthouse)) return 1;
+  const climb = Math.max(0, s.heights[to.y][to.x] - s.heights[from.y][from.x]);
+  const high = s.heights[to.y][to.x] >= s.config.maxHeight ? HIGH_COST : 0;
+  return 1 + high + climb * DIG_COST + (s.towers.some((t) => same(t, to)) ? s.config.towerHp * 2 : 0);
+}
+
+/** Cost to reach the lighthouse. Water, forest and rock block. */
 function distances(s: GameState): Map<string, number> {
   const dist = new Map([[keyOf(s.lighthouse), 0]]);
   const queue: Point[] = [s.lighthouse];
   while (queue.length) {
-    const from = queue.shift()!;
-    const stepCost = s.towers.some((t) => same(t, from)) ? 1 + s.config.towerHp * 2 : 1;
-    const cost = dist.get(keyOf(from))! + stepCost;
-    for (const n of neighbours(s, from)) {
-      if (isFlooded(s, n) || s.features[keyOf(n)] || cost >= (dist.get(keyOf(n)) ?? Infinity)) continue;
-      dist.set(keyOf(n), cost);
-      queue.push(n);
+    const to = queue.shift()!;
+    for (const from of neighbours(s, to)) {
+      const cost = dist.get(keyOf(to))! + stepCost(s, from, to);
+      if (isFlooded(s, from) || s.features[keyOf(from)] || cost >= (dist.get(keyOf(from)) ?? Infinity)) continue;
+      dist.set(keyOf(from), cost);
+      queue.push(from);
     }
   }
   return dist;
 }
+
+export const walksToLighthouse = (s: GameState, from: Point) =>
+  (distances(s).get(keyOf(from)) ?? Infinity) < DIG_COST;
 
 /** Which raider each tower will hit: the one in range closest to the lighthouse. */
 export function shots(s: GameState): { from: Tower; target: number }[] {
@@ -74,7 +89,11 @@ function fire(s: GameState): Raider[] {
     .filter((r) => r.hp > 0);
 }
 
-export type Intent = { id: number } & ({ type: 'attack' | 'move'; to: Point } | { type: 'wait' });
+/** For a dig, turns is how many are left and result is the change to the ground when it is done. */
+export type Intent = { id: number } & (
+  | { type: 'attack' | 'move'; to: Point }
+  | { type: 'dig'; to: Point; turns: number; result: { at: Point; delta: number } }
+  | { type: 'wait' });
 
 function moves(s: GameState): Intent[] {
   const dist = distances(s);
@@ -84,11 +103,20 @@ function moves(s: GameState): Intent[] {
     .sort((a, b) => at(a) - at(b) || a.id - b.id)
     .map((r): Intent => {
       if (neighbours(s, r).some((n) => same(n, s.lighthouse))) return { id: r.id, type: 'attack', to: s.lighthouse };
-      const to = neighbours(s, r)
-        .filter((n) => at(n) < at(r) && !taken.has(keyOf(n)))
-        .sort((a, b) => at(a) - at(b))[0];
+      const via = (from: Point) => (n: Point) => at(n) + stepCost(s, from, n);
+      const cost = via(r);
+      const to = neighbours(s, r).find((n) => cost(n) <= at(r) && !taken.has(keyOf(n)));
       if (!to) return { id: r.id, type: 'wait' };
       if (s.towers.some((t) => same(t, to))) return { id: r.id, type: 'attack', to };
+      const height = (p: Point) => s.heights[p.y][p.x];
+      if (height(to) > height(r)) {
+        // A wall with lower ground behind it is dug down. Otherwise the raider builds its own tile up, as in a pit.
+        const after = via(to);
+        const next = neighbours(s, to).sort((a, b) => after(a) - after(b))[0];
+        const wall = !same(next, s.lighthouse) && height(next) < height(to);
+        const result = wall ? { at: to, delta: -1 } : { at: { x: r.x, y: r.y }, delta: 1 };
+        return { id: r.id, type: 'dig', to, turns: s.config.digTurns - (r.dig ?? 0), result };
+      }
       taken.delete(keyOf(r));
       taken.add(keyOf(to));
       return { id: r.id, type: 'move', to };
@@ -119,8 +147,16 @@ function endTurn(s: GameState): GameState {
   const plan = new Map(moves({ ...s, raiders: survivors }).map((i) => [i.id, i]));
   let hp = s.hp;
   const towers = s.towers.map((t) => ({ ...t }));
-  const raiders = survivors.map((r) => {
+  const heights = s.heights.map((row) => [...row]);
+  const raiders = survivors.map(({ dig = 0, ...r }): Raider => {
     const intent = plan.get(r.id)!;
+    if (intent.type === 'dig') {
+      if (intent.turns > 1) return { ...r, dig: dig + 1 };
+      const { at, delta } = intent.result;
+      // Two raiders can finish the same ledge together; it still drops only one level.
+      if (heights[at.y][at.x] === s.heights[at.y][at.x]) heights[at.y][at.x] += delta;
+      return r;
+    }
     if (intent.type === 'move') return { ...r, ...intent.to };
     if (intent.type === 'attack') {
       const tower = towers.find((t) => same(t, intent.to));
@@ -129,7 +165,7 @@ function endTurn(s: GameState): GameState {
     }
     return r;
   });
-  const next: GameState = { ...s, hp, turn: s.turn + 1, energy: s.config.energy };
+  const next: GameState = { ...s, hp, heights, turn: s.turn + 1, energy: s.config.energy };
   next.towers = towers.filter((t) => t.hp > 0 && !isFlooded(next, t));
   next.raiders = raiders.filter((r) => !isFlooded(next, r));
   if (hp <= 0 || isFlooded(next, next.lighthouse)) return { ...next, status: 'lost' };

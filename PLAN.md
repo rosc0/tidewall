@@ -41,7 +41,7 @@ Gathering is done with cards. Taking a resource lowers the tile by one level.
 | Stone | Rock tiles | Walls and raising tiles |
 | Salvage | Low tiles after the tide recedes | Upgrading cards |
 
-Clearing a forest or rock tile also opens a path for enemies.
+Clearing a forest or rock tile also opens a path for enemies, and can lower a bank enough to give them a shortcut.
 
 ## Cards
 
@@ -64,7 +64,7 @@ Cards cost energy to play. Buildings also cost wood or stone.
 
 | Enemy | Behaviour |
 | --- | --- |
-| Raider | Walks towards the lighthouse, attacks what blocks it |
+| Raider | Walks towards the lighthouse but never uphill, attacks towers in its way, digs if walled off |
 | Swimmer | Moves through flooded tiles and is not drowned |
 | Brute | Slow, breaks walls |
 | Leviathan (boss) | Raises the water level while alive |
@@ -131,6 +131,8 @@ A Unity version would be a rewrite in C#, to try after the web game is fun. It m
 - Towers and terrain changes persist between waves for the whole run.
 - Upkeep (to try): a Ballista needs 1 wood each turn or sits idle. Arrow Towers have no upkeep.
 - If the lighthouse floods, the game is over. It starts on high ground, and you can quarry its rock for emergency stone, lowering it.
+- Raiders walk on level ground or down, never up. Each map gives them a lane to the lighthouse with higher banks beside it.
+- With no other way through, a raider digs for 2 turns (`digTurns`), then moves on. A wall is dug down one level; a raider stuck in a pit fills it in by one level.
 - Raiders move 1 tile per turn. Brutes move every second turn.
 - Towers auto-target the enemy closest to the lighthouse, shown with a line before you end the turn. A Ballista’s direction is chosen when built.
 

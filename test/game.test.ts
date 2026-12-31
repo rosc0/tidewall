@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import cardData from '../src/data/cards.json' with { type: 'json' };
 import config from '../src/data/config.json' with { type: 'json' };
 import level from '../src/data/level.json' with { type: 'json' };
-import { canPlay, createGame, floodsIn, intents, isFlooded, reduce, waterAt } from '../src/rules/game.ts';
+import { canPlay, createGame, floodsIn, intents, isFlooded, reduce, walksToLighthouse, waterAt } from '../src/rules/game.ts';
 import { validate } from '../src/rules/validate.ts';
 import type { Cards, Config, GameState, Level, Point } from '../src/rules/types.ts';
 
@@ -119,4 +119,58 @@ test('flood countdown matches the forecast', () => {
   assert.equal(floodsIn(game(flat(undefined, 1), c), at), 2);
   assert.equal(floodsIn(game(flat(undefined, 2), c), at), null, 'beyond the forecast stays hidden');
   assert.equal(floodsIn(game(flat(undefined, 1), { ...c, tide: [2] }), at), 0);
+});
+
+/** A one-tile-wide lane down the middle, with banks at height 3. */
+const lane = (heights = [2, 2, 2, 2, 2]): Level => ({
+  ...flat([{ turn: 0, x: 1 }]), heights: heights.map((h) => [3, h, 3]),
+});
+
+test('raiders go around higher ground instead of climbing it', () => {
+  const lv = flat([{ turn: 0, x: 1 }]);
+  lv.heights[1][1] = 3;
+  const s = game(lv);
+  assert.deepEqual(intents(s), [{ id: 1, type: 'move', to: { x: 0, y: 0 } }]);
+  assert.equal(walksToLighthouse(s, { x: 1, y: 0 }), true);
+});
+
+test('a walled-off raider spends two turns digging the wall down, then walks on', () => {
+  let s = game(lane([2, 3, 2, 2, 2]));
+  assert.equal(walksToLighthouse(s, { x: 1, y: 0 }), false);
+  s = end(s);
+  assert.equal(s.heights[1][1], 3);
+  assert.equal(s.raiders[0].y, 0);
+  s = end(s);
+  assert.equal(s.heights[1][1], 2);
+  assert.equal(s.raiders[0].y, 0);
+  assert.equal(end(s).raiders[0].y, 1);
+});
+
+test('a raider in a pit fills it in, and the next one walks over', () => {
+  let s = end(game(lane([2, 1, 2, 2, 2])));
+  assert.equal(s.raiders[0].y, 1);
+  s = end(end(s));
+  assert.equal(s.heights[1][1], 2);
+  assert.equal(end(s).raiders[0].y, 2);
+});
+
+test('a raider in a pit drowns if the tide comes first', () => {
+  const s = end(end(game(lane([2, 1, 2, 2, 2]), { ...cfg, tide: [0, 0, 2] })));
+  assert.equal(s.raiders.length, 0);
+});
+
+test('on the shipped map, a pit or a wall in the lane does not send raiders over the banks', () => {
+  for (const id of ['dredge', 'shoreUp']) {
+    let s: GameState = { ...createGame({ ...config, tide: [0] }, cards, level as Level), stone: 1 };
+    s = play(s, id, { x: 2, y: 2 });
+    for (let i = 0; i < 25 && s.status === 'playing'; i++) {
+      s = end(s);
+      for (const r of s.raiders) assert.ok(r.y === 0 || s.heights[r.y][r.x] < 3, `${id}: raider on a bank at ${r.x},${r.y}`);
+    }
+    assert.equal(s.status, 'lost');
+  }
+});
+
+test('a map whose raiders must dig from the start is rejected', () => {
+  assert.ok(validate(cfg, cards, lane([2, 3, 2, 2, 2])).length);
 });

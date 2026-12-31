@@ -1,3 +1,4 @@
+import { createGame, walksToLighthouse } from './game.ts';
 import type { Cards, Config, Level, Point } from './types.ts';
 
 const isInt = (n: unknown, min: number, max: number) =>
@@ -7,7 +8,7 @@ const isInt = (n: unknown, min: number, max: number) =>
 export function validate(config: Config, cards: Cards, level: Level): string[] {
   const errors: string[] = [];
   const positive = ['energy', 'handSize', 'lighthouseHp', 'raiderHp', 'towerHp', 'towerRange',
-    'towerDamage', 'forecastTurns', 'maxHeight'] as const;
+    'towerDamage', 'digTurns', 'forecastTurns', 'maxHeight'] as const;
   for (const key of positive) {
     if (!isInt(config[key], 1, 99)) errors.push(`config.${key} must be a positive whole number`);
   }
@@ -27,5 +28,11 @@ export function validate(config: Config, cards: Cards, level: Level): string[] {
   if (!level.heights.every((row) => row.every((h) => isInt(h, 0, config.maxHeight)))) errors.push('tile height out of range');
   if (![level.lighthouse, ...level.forests, ...level.rocks].every(onBoard)) errors.push('something is off the board');
   if (!level.spawns.every((s) => isInt(s.x, 0, width - 1) && isInt(s.turn, 0, 999))) errors.push('invalid spawn');
+  if (!errors.length) {
+    const start = createGame({ ...config, tide: [0] }, cards, level);
+    for (const x of new Set(level.spawns.map((s) => s.x))) {
+      if (!walksToLighthouse(start, { x, y: 0 })) errors.push(`raiders landing at column ${x} have no way through without digging`);
+    }
+  }
   return errors;
 }
