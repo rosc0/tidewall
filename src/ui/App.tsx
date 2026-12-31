@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import cardData from '../data/cards.json';
 import config from '../data/config.json';
-import level from '../data/level.json';
+import levelData from '../data/level.json';
 import { canAfford, canPlay, createGame, intents, isFlooded, keyOf, range, reduce, same, shots, waterAt } from '../rules/game.ts';
-import type { Cards, Point } from '../rules/types.ts';
+import type { Cards, Level, Point } from '../rules/types.ts';
 
 const cards = cardData as Cards;
+const level = levelData as Level;
 const newSeed = () => Number(new URLSearchParams(location.search).get('seed') ?? Date.now() % 1e9);
 
 function arrow(from: Point, to: Point) {
@@ -35,7 +36,8 @@ export function App() {
     clear();
   }
 
-  const hint = !card ? 'Pick a card.'
+  const swimmers = game.raiders.some((r) => r.kind === 'swimmer');
+  const hint = !card ? (swimmers ? 'Pick a card. 🏊 cross water and can’t drown.' : 'Pick a card.')
     : !canAfford(game, game.hand[selected!]) ? 'Not enough energy or resources.'
     : preview ? 'Tap the tile again to confirm.' : `${card.text} Tap a lit tile.`;
 
@@ -64,7 +66,7 @@ export function App() {
             const feature = game.features[keyOf(at)];
             const intent = raider && plan.find((i) => i.id === raider.id);
             const shot = raider ? hits.filter((h) => h.target === raider.id).length : 0;
-            const incoming = y === 0 && game.pending.some((p) => p.x === x && p.turn <= game.turn + 1);
+            const incoming = y === 0 && game.pending.find((p) => p.x === x && p.turn <= game.turn + 1);
             const flooded = isFlooded(game, at);
             const chosen = preview !== null && same(preview, at);
             const inRange = card?.effects.some((e) => e.type === 'build') && preview && range(preview, at) <= config.towerRange;
@@ -72,15 +74,15 @@ export function App() {
               !flooded && isFlooded(game, at, game.turn + 1) && 'warning',
               selected !== null && canPlay(game, selected, at) && 'valid', inRange && 'range', chosen && 'selected'];
             const contents = same(at, game.lighthouse) ? '🗼'
-              : raider ? (shot && !intent ? '💥' : `⚔${intent && intent.type !== 'wait' ? arrow(raider, intent.to) : ''}`)
+              : raider ? (shot && !intent ? '💥' : `${raider.kind === 'swimmer' ? '🏊' : '⚔'}${intent && intent.type !== 'wait' ? arrow(raider, intent.to) : ''}`)
               : tower ? '🏹'
               : feature === 'forest' ? '🌲'
               : feature === 'rock' ? '🪨'
-              : incoming ? '!' : '';
+              : incoming ? (incoming.kind === 'swimmer' ? '🏊!' : '!') : '';
             return (
               <button key={keyOf(at)} data-testid={`tile-${x}-${y}`} data-height={height}
                 className={classes.filter(Boolean).join(' ')} onClick={() => tap(at)}
-                aria-label={`Column ${x + 1}, row ${y + 1}, height ${height}${flooded ? ', flooded' : ''}${raider ? ', raider' : ''}${tower ? ', tower' : ''}${feature ? `, ${feature}` : ''}`}>
+                aria-label={`Column ${x + 1}, row ${y + 1}, height ${height}${flooded ? ', flooded' : ''}${raider ? `, ${raider.kind}` : ''}${tower ? ', tower' : ''}${feature ? `, ${feature}` : ''}`}>
                 <span className="piece">{contents}</span>
                 {(raider || tower) && <i>{raider ? `♥${raider.hp}` : '●'.repeat(tower!.hp)}{shot ? ` 🎯${shot}` : ''}</i>}
                 <small>{height}</small>

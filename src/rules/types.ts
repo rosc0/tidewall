@@ -18,12 +18,14 @@ export interface Config {
   lighthouseHp: number; raiderHp: number; towerHp: number; towerRange: number; towerDamage: number;
   forecastTurns: number; maxHeight: number; tide: number[]; deck: string[];
 }
+/** A swimmer crosses water and cannot drown. */
+export type RaiderKind = 'raider' | 'swimmer';
 /** hp overrides config.raiderHp, for tougher raiders later on. */
-export interface Spawn { turn: number; x: number; hp?: number }
+export interface Spawn { turn: number; x: number; hp?: number; kind?: RaiderKind }
 export interface Level {
   heights: number[][]; lighthouse: Point; forests: Point[]; rocks: Point[]; spawns: Spawn[];
 }
-export interface Raider extends Point { id: number; hp: number }
+export interface Raider extends Point { id: number; hp: number; kind: RaiderKind }
 export interface Tower extends Point { hp: number }
 export interface GameState {
   config: Config; cards: Cards; lighthouse: Point; heights: number[][];

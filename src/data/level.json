@@ -33,8 +33,8 @@
   "spawns": [
     {"turn": 0, "x": 3, "hp": 2},
     {"turn": 2, "x": 1, "hp": 3}, {"turn": 2, "x": 5, "hp": 3},
-    {"turn": 5, "x": 1, "hp": 4}, {"turn": 5, "x": 3, "hp": 4}, {"turn": 5, "x": 5, "hp": 4},
-    {"turn": 8, "x": 0, "hp": 5}, {"turn": 8, "x": 2, "hp": 5}, {"turn": 8, "x": 4, "hp": 5}, {"turn": 8, "x": 6, "hp": 5},
-    {"turn": 12, "x": 0, "hp": 7}, {"turn": 12, "x": 1, "hp": 7}, {"turn": 12, "x": 2, "hp": 7}, {"turn": 12, "x": 4, "hp": 7}, {"turn": 12, "x": 5, "hp": 7}, {"turn": 12, "x": 6, "hp": 7}
+    {"turn": 5, "x": 1, "hp": 4}, {"turn": 5, "x": 3, "hp": 3, "kind": "swimmer"}, {"turn": 5, "x": 5, "hp": 4},
+    {"turn": 8, "x": 0, "hp": 5}, {"turn": 8, "x": 2, "hp": 4, "kind": "swimmer"}, {"turn": 8, "x": 4, "hp": 4, "kind": "swimmer"}, {"turn": 8, "x": 6, "hp": 5},
+    {"turn": 12, "x": 0, "hp": 7}, {"turn": 12, "x": 1, "hp": 7}, {"turn": 12, "x": 2, "hp": 5, "kind": "swimmer"}, {"turn": 12, "x": 4, "hp": 5, "kind": "swimmer"}, {"turn": 12, "x": 5, "hp": 7}, {"turn": 12, "x": 6, "hp": 7}
   ]
 }

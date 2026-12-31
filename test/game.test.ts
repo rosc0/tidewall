@@ -24,6 +24,7 @@ test('validation catches bad data', () => {
   assert.ok(validate(cfg, cards, flat([{ turn: 0, x: 9 }])).length);
   assert.ok(validate(cfg, cards, flat(undefined, 7)).length);
   assert.ok(validate(cfg, cards, flat([{ turn: 0, x: 1, hp: 0 }])).length);
+  assert.ok(validate(cfg, cards, flat([{ turn: 0, x: 1, kind: 'whale' as 'raider' }])).length);
 });
 
 test('the tide repeats and floods lower tiles', () => {
@@ -114,6 +115,25 @@ test('the shipped level is lost by doing nothing', () => {
 test('a landing can set its own raider health', () => {
   assert.equal(game(flat([{ turn: 0, x: 1, hp: 5 }])).raiders[0].hp, 5);
   assert.equal(game(flat([{ turn: 0, x: 1 }])).raiders[0].hp, cfg.raiderHp);
+});
+
+test('swimmers land in and cross water that stops and drowns raiders', () => {
+  const lv = (kind: 'raider' | 'swimmer') => {
+    const l = flat([{ turn: 0, x: 1, kind }], 1);
+    l.heights[4][1] = 3;
+    return l;
+  };
+  const c = { ...cfg, tide: [2] };
+  assert.equal(game(lv('raider'), c).raiders.length, 0);
+  let s = game(lv('swimmer'), c);
+  assert.deepEqual(intents(s), [{ id: 1, type: 'move', to: { x: 1, y: 1 } }]);
+  s = end(s);
+  assert.deepEqual([s.raiders[0].x, s.raiders[0].y], [1, 1]);
+});
+
+test('the tide alone cannot win the shipped level', () => {
+  const s = playGame({ ...config, towerDamage: 0 }, cards, level as Level, bots.strong, 1);
+  assert.equal(s.status, 'lost');
 });
 
 test('random play rarely wins the shipped level', () => {

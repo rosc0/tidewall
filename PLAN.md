@@ -147,4 +147,5 @@ A Unity version would be a rewrite in C#, to try after the web game is fun. It m
 - Milestone 1 uses esbuild for the build and Node's test runner (not Vite and Vitest), because packages could not be installed when it was written. Either can be swapped in later.
 - Milestones 1 and 2 are built. Cards are in `src/data/cards.json`, balance in `src/data/config.json`.
 - Difficulty (January 2027): raiders land in five growing groups with 2 to 7 health, set per landing in `src/data/level.json`. `npm run simulate` plays the level with bots of different skill; rerun it after changing balance.
+- Swimmers are built (brought forward from milestone 4), because planning bots could win using only the tide. Mark a landing with `"kind": "swimmer"`.
 - Commands: `npm run simulate`, `npm test`, `npm run typecheck`, `npm run build`, `npm run e2e`.

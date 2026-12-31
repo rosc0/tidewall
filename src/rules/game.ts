@@ -1,5 +1,5 @@
 import { drawHand, shuffle } from './deck.ts';
-import type { Action, Cards, Config, GameState, Level, Point, Raider, Tower } from './types.ts';
+import type { Action, Cards, Config, GameState, Level, Point, Raider, RaiderKind, Tower } from './types.ts';
 
 export const same = (a: Point, b: Point) => a.x === b.x && a.y === b.y;
 export const keyOf = (p: Point) => `${p.x},${p.y}`;
@@ -27,8 +27,11 @@ function neighbours(s: GameState, p: Point): Point[] {
     .filter((n) => n.y >= 0 && n.y < s.heights.length && n.x >= 0 && n.x < s.heights[0].length);
 }
 
-/** Cost to reach the lighthouse. Water, forest and rock block; a tower counts as a long detour. */
-function distances(s: GameState): Map<string, number> {
+/**
+ * Cost to reach the lighthouse. Forest and rock block, and so does water unless swimming.
+ * A tower counts as a long detour.
+ */
+function distances(s: GameState, kind: RaiderKind): Map<string, number> {
   const dist = new Map([[keyOf(s.lighthouse), 0]]);
   const queue: Point[] = [s.lighthouse];
   while (queue.length) {
@@ -36,7 +39,7 @@ function distances(s: GameState): Map<string, number> {
     const stepCost = s.towers.some((t) => same(t, from)) ? 1 + s.config.towerHp * 2 : 1;
     const cost = dist.get(keyOf(from))! + stepCost;
     for (const n of neighbours(s, from)) {
-      if (isFlooded(s, n) || s.features[keyOf(n)] || cost >= (dist.get(keyOf(n)) ?? Infinity)) continue;
+      if ((kind !== 'swimmer' && isFlooded(s, n)) || s.features[keyOf(n)] || cost >= (dist.get(keyOf(n)) ?? Infinity)) continue;
       dist.set(keyOf(n), cost);
       queue.push(n);
     }
@@ -44,10 +47,16 @@ function distances(s: GameState): Map<string, number> {
   return dist;
 }
 
+/** How far each raider is from the lighthouse, by the paths its kind can use. */
+function raiderDistances(s: GameState) {
+  const maps = new Map<RaiderKind, Map<string, number>>();
+  for (const { kind } of s.raiders) if (!maps.has(kind)) maps.set(kind, distances(s, kind));
+  return (r: Raider, p: Point = r) => maps.get(r.kind)!.get(keyOf(p)) ?? Infinity;
+}
+
 /** Which raider each tower will hit: the one in range closest to the lighthouse. */
 export function shots(s: GameState): { from: Tower; target: number }[] {
-  const dist = distances(s);
-  const at = (p: Point) => dist.get(keyOf(p)) ?? Infinity;
+  const at = raiderDistances(s);
   const hp = new Map(s.raiders.map((r) => [r.id, r.hp]));
   const result: { from: Tower; target: number }[] = [];
   for (const tower of s.towers) {
@@ -71,16 +80,15 @@ function fire(s: GameState): Raider[] {
 export type Intent = { id: number } & ({ type: 'attack' | 'move'; to: Point } | { type: 'wait' });
 
 function moves(s: GameState): Intent[] {
-  const dist = distances(s);
-  const at = (p: Point) => dist.get(keyOf(p)) ?? Infinity;
+  const at = raiderDistances(s);
   const taken = new Set(s.raiders.map(keyOf));
   return [...s.raiders]
     .sort((a, b) => at(a) - at(b) || a.id - b.id)
     .map((r): Intent => {
       if (neighbours(s, r).some((n) => same(n, s.lighthouse))) return { id: r.id, type: 'attack', to: s.lighthouse };
       const to = neighbours(s, r)
-        .filter((n) => at(n) < at(r) && !taken.has(keyOf(n)))
-        .sort((a, b) => at(a) - at(b))[0];
+        .filter((n) => at(r, n) < at(r) && !taken.has(keyOf(n)))
+        .sort((a, b) => at(r, a) - at(r, b))[0];
       if (!to) return { id: r.id, type: 'wait' };
       if (s.towers.some((t) => same(t, to))) return { id: r.id, type: 'attack', to };
       taken.delete(keyOf(r));
@@ -98,10 +106,11 @@ function spawn(s: GameState): GameState {
   let nextId = s.nextId;
   const pending = s.pending.filter((p) => {
     const tile = { x: p.x, y: 0 };
-    const blocked = isFlooded(s, tile) || s.features[keyOf(tile)] ||
+    const kind = p.kind ?? 'raider';
+    const blocked = (kind !== 'swimmer' && isFlooded(s, tile)) || s.features[keyOf(tile)] ||
       raiders.some((r) => same(r, tile)) || s.towers.some((t) => same(t, tile));
     if (p.turn > s.turn || blocked) return true;
-    raiders.push({ id: nextId++, hp: p.hp ?? s.config.raiderHp, ...tile });
+    raiders.push({ id: nextId++, hp: p.hp ?? s.config.raiderHp, kind, ...tile });
     return false;
   });
   return { ...s, raiders, pending, nextId };
@@ -125,7 +134,7 @@ function endTurn(s: GameState): GameState {
   });
   const next: GameState = { ...s, hp, turn: s.turn + 1, energy: s.config.energy };
   next.towers = towers.filter((t) => t.hp > 0 && !isFlooded(next, t));
-  next.raiders = raiders.filter((r) => !isFlooded(next, r));
+  next.raiders = raiders.filter((r) => r.kind === 'swimmer' || !isFlooded(next, r));
   if (hp <= 0 || isFlooded(next, next.lighthouse)) return { ...next, status: 'lost' };
   const landed = spawn(drawHand(next));
   return !landed.raiders.length && !landed.pending.length ? { ...landed, status: 'won' } : landed;
