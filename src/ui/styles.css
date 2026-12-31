@@ -23,7 +23,7 @@ p { margin: 0; text-align: center; font-size: .9rem; }
 .valid { box-shadow: inset 0 0 0 2px #fff; }
 .range { filter: brightness(1.25) saturate(1.4); }
 .selected { border: 2px solid #ff5d3a; }
-.tile i { position: absolute; left: 2px; top: 0; font-style: normal; font-size: .5rem; }
+.tile i { position: absolute; left: 2px; top: 0; font-style: normal; font-size: .6rem; }
 .hand { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
 footer { display: flex; flex-direction: column; gap: 6px; }
 footer button {

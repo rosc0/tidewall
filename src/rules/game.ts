@@ -101,7 +101,7 @@ function spawn(s: GameState): GameState {
     const blocked = isFlooded(s, tile) || s.features[keyOf(tile)] ||
       raiders.some((r) => same(r, tile)) || s.towers.some((t) => same(t, tile));
     if (p.turn > s.turn || blocked) return true;
-    raiders.push({ id: nextId++, hp: s.config.raiderHp, ...tile });
+    raiders.push({ id: nextId++, hp: p.hp ?? s.config.raiderHp, ...tile });
     return false;
   });
   return { ...s, raiders, pending, nextId };

@@ -5,6 +5,7 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "test": "node --import tsx --test test/*.test.ts",
+    "simulate": "node --import tsx scripts/simulate.ts",
     "typecheck": "tsc --noEmit",
     "e2e": "npm run build && node --test e2e/*.test.mjs"
   },

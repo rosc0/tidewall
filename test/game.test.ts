@@ -4,6 +4,7 @@ import cardData from '../src/data/cards.json' with { type: 'json' };
 import config from '../src/data/config.json' with { type: 'json' };
 import level from '../src/data/level.json' with { type: 'json' };
 import { canPlay, createGame, intents, isFlooded, reduce, waterAt } from '../src/rules/game.ts';
+import { bots, playGame } from '../scripts/simulate.ts';
 import { validate } from '../src/rules/validate.ts';
 import type { Cards, Config, GameState, Level, Point } from '../src/rules/types.ts';
 
@@ -22,6 +23,7 @@ test('validation catches bad data', () => {
   assert.ok(validate({ ...cfg, deck: ['nope'] }, cards, flat()).length);
   assert.ok(validate(cfg, cards, flat([{ turn: 0, x: 9 }])).length);
   assert.ok(validate(cfg, cards, flat(undefined, 7)).length);
+  assert.ok(validate(cfg, cards, flat([{ turn: 0, x: 1, hp: 0 }])).length);
 });
 
 test('the tide repeats and floods lower tiles', () => {
@@ -69,8 +71,8 @@ test('dredging lowers an empty tile only', () => {
 });
 
 test('a tower shoots a raider dead over two turns', () => {
-  let s = play(game(flat([{ turn: 0, x: 1 }])), 'arrowTower', { x: 0, y: 1 });
-  assert.equal(s.wood, cfg.startWood - 2);
+  let s = play(game(flat([{ turn: 0, x: 1 }]), { ...cfg, startWood: 3 }), 'arrowTower', { x: 0, y: 1 });
+  assert.equal(s.wood, 0);
   s = end(s);
   assert.equal(s.raiders[0].hp, 1);
   s = end(s);
@@ -79,7 +81,7 @@ test('a tower shoots a raider dead over two turns', () => {
 
 test('a raider attacks a tower that blocks the only path', () => {
   const lv: Level = { ...flat([{ turn: 0, x: 1 }]), forests: [{ x: 0, y: 1 }, { x: 2, y: 1 }] };
-  const s = play(game(lv, { ...cfg, towerDamage: 0 }), 'arrowTower', { x: 1, y: 1 });
+  const s = play(game(lv, { ...cfg, startWood: 3, towerDamage: 0 }), 'arrowTower', { x: 1, y: 1 });
   assert.deepEqual(intents(s), [{ id: 1, type: 'attack', to: { x: 1, y: 1 } }]);
   assert.equal(end(end(s)).towers.length, 0);
 });
@@ -97,7 +99,7 @@ test('raiders move as shown, then attack the lighthouse until it falls', () => {
 test('a rising tide drowns raiders and towers on low ground', () => {
   const lv = flat([{ turn: 0, x: 1 }], 1);
   lv.heights[4][1] = 3;
-  let s = game(lv, { ...cfg, tide: [0, 2], towerDamage: 0 });
+  let s = game(lv, { ...cfg, tide: [0, 2], startWood: 3, towerDamage: 0 });
   s = end(play(s, 'arrowTower', { x: 0, y: 2 }));
   assert.equal(s.raiders.length, 0);
   assert.equal(s.towers.length, 0);
@@ -107,6 +109,16 @@ test('the shipped level is lost by doing nothing', () => {
   let s = createGame(config, cards, level as Level);
   for (let i = 0; i < 60 && s.status === 'playing'; i++) s = end(s);
   assert.equal(s.status, 'lost');
+});
+
+test('a landing can set its own raider health', () => {
+  assert.equal(game(flat([{ turn: 0, x: 1, hp: 5 }])).raiders[0].hp, 5);
+  assert.equal(game(flat([{ turn: 0, x: 1 }])).raiders[0].hp, cfg.raiderHp);
+});
+
+test('random play rarely wins the shipped level', () => {
+  const games = Array.from({ length: 100 }, (_, i) => playGame(config, cards, level as Level, bots.random, i + 1));
+  assert.ok(games.filter((s) => s.status === 'won').length <= 30);
 });
 
 test('towers cannot block the landing beach', () => {

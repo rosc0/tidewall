@@ -3,7 +3,7 @@
     "effects": [{ "type": "gain", "resource": "wood", "amount": 2 }, { "type": "clear" }, { "type": "height", "delta": -1 }] },
   "quarry": { "name": "Quarry", "icon": "⛏️", "text": "+2 stone. Lowers a rock.", "energy": 1, "target": "rock",
     "effects": [{ "type": "gain", "resource": "stone", "amount": 2 }, { "type": "clear" }, { "type": "height", "delta": -1 }] },
-  "arrowTower": { "name": "Tower", "icon": "🏹", "text": "Shoots 1, range 2.", "energy": 1, "wood": 2, "target": "empty",
+  "arrowTower": { "name": "Tower", "icon": "🏹", "text": "Shoots 1, range 2.", "energy": 1, "wood": 3, "target": "empty",
     "effects": [{ "type": "build" }] },
   "shoreUp": { "name": "Shore Up", "icon": "⬆️", "text": "Raise a tile.", "energy": 1, "stone": 1, "target": "land",
     "effects": [{ "type": "height", "delta": 1 }] },

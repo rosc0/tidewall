@@ -82,7 +82,7 @@ export function App() {
                 className={classes.filter(Boolean).join(' ')} onClick={() => tap(at)}
                 aria-label={`Column ${x + 1}, row ${y + 1}, height ${height}${flooded ? ', flooded' : ''}${raider ? ', raider' : ''}${tower ? ', tower' : ''}${feature ? `, ${feature}` : ''}`}>
                 <span className="piece">{contents}</span>
-                {(raider || tower) && <i>{'●'.repeat((raider ?? tower)!.hp)}{shot ? ' 🎯' : ''}</i>}
+                {(raider || tower) && <i>{raider ? `♥${raider.hp}` : '●'.repeat(tower!.hp)}{shot ? ` 🎯${shot}` : ''}</i>}
                 <small>{height}</small>
               </button>
             );

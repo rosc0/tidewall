@@ -51,7 +51,7 @@ Cards cost energy to play. Buildings also cost wood or stone.
 | --- | --- | --- |
 | Fell | 1 energy | Gain 2 wood, lower a forest tile |
 | Quarry | 1 energy | Gain 2 stone, lower a rock tile |
-| Arrow Tower | 1 energy, 2 wood | 1 damage to one enemy in range each turn |
+| Arrow Tower | 1 energy, 3 wood | 1 damage to one enemy in range each turn |
 | Ballista | 2 energy, 3 wood | 2 damage in a straight line |
 | Breakwater | 1 energy, 2 stone | Wall that keeps its tile dry |
 | Shore Up | 1 energy, 1 stone | Raise a tile by one level |
@@ -146,4 +146,5 @@ A Unity version would be a rewrite in C#, to try after the web game is fun. It m
 
 - Milestone 1 uses esbuild for the build and Node's test runner (not Vite and Vitest), because packages could not be installed when it was written. Either can be swapped in later.
 - Milestones 1 and 2 are built. Cards are in `src/data/cards.json`, balance in `src/data/config.json`.
-- Commands: `npm test`, `npm run typecheck`, `npm run build`, `npm run e2e`.
+- Difficulty (January 2027): raiders land in five growing groups with 2 to 7 health, set per landing in `src/data/level.json`. `npm run simulate` plays the level with bots of different skill; rerun it after changing balance.
+- Commands: `npm run simulate`, `npm test`, `npm run typecheck`, `npm run build`, `npm run e2e`.

@@ -18,7 +18,8 @@ export interface Config {
   lighthouseHp: number; raiderHp: number; towerHp: number; towerRange: number; towerDamage: number;
   forecastTurns: number; maxHeight: number; tide: number[]; deck: string[];
 }
-export interface Spawn { turn: number; x: number }
+/** hp overrides config.raiderHp, for tougher raiders later on. */
+export interface Spawn { turn: number; x: number; hp?: number }
 export interface Level {
   heights: number[][]; lighthouse: Point; forests: Point[]; rocks: Point[]; spawns: Spawn[];
 }
