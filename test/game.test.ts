@@ -1,79 +1,114 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import cardData from '../src/data/cards.json' with { type: 'json' };
 import config from '../src/data/config.json' with { type: 'json' };
 import level from '../src/data/level.json' with { type: 'json' };
-import { canTarget, createGame, intents, isFlooded, reduce, waterAt } from '../src/rules/game.ts';
+import { canPlay, createGame, intents, isFlooded, reduce, waterAt } from '../src/rules/game.ts';
 import { validate } from '../src/rules/validate.ts';
-import type { Config, GameState, Level } from '../src/rules/types.ts';
+import type { Cards, Config, GameState, Level, Point } from '../src/rules/types.ts';
 
-const cfg: Config = { actionsPerTurn: 2, lighthouseHp: 2, forecastTurns: 3, maxHeight: 3, tide: [0, 2] };
-const flat = (spawns: Level['spawns'], h = 2): Level => ({
-  heights: [[h, h, h], [h, h, h], [h, h, h], [h, h, h]], lighthouse: { x: 1, y: 3 }, spawns,
+const cards = cardData as Cards;
+const cfg: Config = { ...config, lighthouseHp: 2, tide: [0] };
+const flat = (spawns: Level['spawns'] = [{ turn: 99, x: 1 }], h = 2): Level => ({
+  heights: Array.from({ length: 5 }, () => [h, h, h]), lighthouse: { x: 1, y: 4 }, forests: [], rocks: [], spawns,
 });
+const game = (lv = flat(), c = cfg) => createGame(c, cards, lv);
 const end = (s: GameState) => reduce(s, { type: 'endTurn' });
+const play = (s: GameState, id: string, at: Point) => reduce({ ...s, hand: [id, ...s.hand] }, { type: 'play', card: 0, at });
 
-test('shipped data is valid', () => assert.deepEqual(validate(config, level), []));
+test('shipped data is valid', () => assert.deepEqual(validate(config, cards, level as Level), []));
 
 test('validation catches bad data', () => {
-  assert.ok(validate({ ...cfg, tide: [] }, flat([])).length);
-  assert.ok(validate(cfg, flat([{ turn: 0, x: 9 }])).length);
-  assert.ok(validate(cfg, flat([], 7)).length);
+  assert.ok(validate({ ...cfg, deck: ['nope'] }, cards, flat()).length);
+  assert.ok(validate(cfg, cards, flat([{ turn: 0, x: 9 }])).length);
+  assert.ok(validate(cfg, cards, flat(undefined, 7)).length);
 });
 
-test('the tide schedule repeats', () => {
-  assert.deepEqual([0, 1, 2, 3].map((t) => waterAt(cfg, t)), [0, 2, 0, 2]);
-});
-
-test('a tile floods when lower than the water', () => {
-  const s = createGame(cfg, flat([], 1));
+test('the tide repeats and floods lower tiles', () => {
+  const c = { ...cfg, tide: [0, 2] };
+  assert.deepEqual([0, 1, 2, 3].map((t) => waterAt(c, t)), [0, 2, 0, 2]);
+  const s = game(flat(undefined, 1), c);
   assert.equal(isFlooded(s, { x: 0, y: 0 }), false);
   assert.equal(isFlooded(s, { x: 0, y: 0 }, 1), true);
 });
 
-test('a raider moves one tile, as its intent showed', () => {
-  const s = createGame(cfg, flat([{ turn: 0, x: 1 }]));
-  assert.deepEqual(intents(s), [{ id: 1, type: 'move', to: { x: 1, y: 1 } }]);
-  assert.deepEqual(end(s).raiders, [{ id: 1, x: 1, y: 1 }]);
+test('each turn deals a fresh hand and keeps all ten cards', () => {
+  let s = game();
+  for (let i = 0; i < 6; i++) {
+    assert.equal(s.hand.length, 5);
+    assert.equal(s.hand.length + s.draw.length + s.discard.length, 10);
+    s = end(s);
+  }
 });
 
-test('raiders attack the lighthouse until it falls', () => {
-  let s = createGame({ ...cfg, tide: [0] }, flat([{ turn: 0, x: 1 }]));
-  s = end(end(s));
+test('the same seed deals the same cards', () => {
+  assert.deepEqual(createGame(cfg, cards, flat(), 7).hand, createGame(cfg, cards, flat(), 7).hand);
+});
+
+test('felling gives wood, clears the forest and lowers the tile', () => {
+  const s = play(game({ ...flat(), forests: [{ x: 0, y: 1 }] }), 'fell', { x: 0, y: 1 });
+  assert.equal(s.wood, cfg.startWood + 2);
+  assert.equal(s.heights[1][0], 1);
+  assert.equal(s.features['0,1'], undefined);
+  assert.equal(s.energy, cfg.energy - 1);
+});
+
+test('quarrying gives stone, which pays for shoring up', () => {
+  let s = game({ ...flat(), rocks: [{ x: 0, y: 1 }] });
+  assert.equal(canPlay({ ...s, hand: ['shoreUp'] }, 0, { x: 2, y: 2 }), false);
+  s = play(s, 'quarry', { x: 0, y: 1 });
+  s = play(s, 'shoreUp', { x: 2, y: 2 });
+  assert.equal(s.stone, 1);
+  assert.equal(s.heights[2][2], 3);
+});
+
+test('dredging lowers an empty tile only', () => {
+  const s = game({ ...flat(), forests: [{ x: 0, y: 1 }] });
+  assert.equal(play(s, 'dredge', { x: 2, y: 2 }).heights[2][2], 1);
+  assert.equal(canPlay({ ...s, hand: ['dredge'] }, 0, { x: 0, y: 1 }), false);
+});
+
+test('a tower shoots a raider dead over two turns', () => {
+  let s = play(game(flat([{ turn: 0, x: 1 }])), 'arrowTower', { x: 0, y: 1 });
+  assert.equal(s.wood, cfg.startWood - 2);
+  s = end(s);
+  assert.equal(s.raiders[0].hp, 1);
+  s = end(s);
+  assert.equal(s.status, 'won');
+});
+
+test('a raider attacks a tower that blocks the only path', () => {
+  const lv: Level = { ...flat([{ turn: 0, x: 1 }]), forests: [{ x: 0, y: 1 }, { x: 2, y: 1 }] };
+  const s = play(game(lv, { ...cfg, towerDamage: 0 }), 'arrowTower', { x: 1, y: 1 });
+  assert.deepEqual(intents(s), [{ id: 1, type: 'attack', to: { x: 1, y: 1 } }]);
+  assert.equal(end(end(s)).towers.length, 0);
+});
+
+test('raiders move as shown, then attack the lighthouse until it falls', () => {
+  let s = game(flat([{ turn: 0, x: 1 }]));
+  assert.deepEqual(intents(s), [{ id: 1, type: 'move', to: { x: 1, y: 1 } }]);
+  s = end(end(end(s)));
   assert.equal(intents(s)[0].type, 'attack');
   s = end(s);
   assert.equal(s.hp, 1);
   assert.equal(end(s).status, 'lost');
 });
 
-test('a rising tide drowns a raider on low ground', () => {
-  const s = createGame(cfg, flat([{ turn: 0, x: 1 }], 1));
-  const next = end({ ...s, lighthouse: { x: 1, y: 3 }, heights: [[1, 1, 1], [1, 1, 1], [1, 1, 1], [1, 3, 1]] });
-  assert.equal(next.raiders.length, 0);
-  assert.equal(next.status, 'won');
+test('a rising tide drowns raiders and towers on low ground', () => {
+  const lv = flat([{ turn: 0, x: 1 }], 1);
+  lv.heights[4][1] = 3;
+  let s = game(lv, { ...cfg, tide: [0, 2], towerDamage: 0 });
+  s = end(play(s, 'arrowTower', { x: 0, y: 2 }));
+  assert.equal(s.raiders.length, 0);
+  assert.equal(s.towers.length, 0);
 });
 
-test('digging and raising cost an action', () => {
-  let s = createGame(cfg, flat([{ turn: 5, x: 1 }]));
-  s = reduce(s, { type: 'dig', at: { x: 0, y: 0 } });
-  s = reduce(s, { type: 'raise', at: { x: 2, y: 0 } });
-  assert.deepEqual(s.heights[0], [1, 2, 3]);
-  assert.equal(s.actions, 0);
-  assert.equal(canTarget(s, 'dig', { x: 1, y: 1 }), false);
-});
-
-test('occupied tiles cannot be changed', () => {
-  const s = createGame(cfg, flat([{ turn: 0, x: 1 }]));
-  assert.equal(canTarget(s, 'dig', { x: 1, y: 0 }), false);
-});
-
-test('flooding the lighthouse loses the game', () => {
-  const s = createGame({ ...cfg, tide: [2] }, flat([{ turn: 5, x: 1 }]));
-  assert.equal(reduce(s, { type: 'dig', at: { x: 1, y: 3 } }).status, 'lost');
-});
-
-test('the shipped level ends, and can be lost by doing nothing', () => {
-  let s = createGame(config, level);
+test('the shipped level is lost by doing nothing', () => {
+  let s = createGame(config, cards, level as Level);
   for (let i = 0; i < 60 && s.status === 'playing'; i++) s = end(s);
-  assert.notEqual(s.status, 'playing');
-  console.log('passive result:', s.status, 'turn', s.turn, 'hp', s.hp);
+  assert.equal(s.status, 'lost');
+});
+
+test('towers cannot block the landing beach', () => {
+  assert.equal(canPlay({ ...game(), hand: ['arrowTower'] }, 0, { x: 0, y: 0 }), false);
 });

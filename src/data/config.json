@@ -1,7 +1,15 @@
 {
-  "actionsPerTurn": 2,
+  "energy": 3,
+  "handSize": 5,
+  "startWood": 2,
+  "startStone": 0,
   "lighthouseHp": 3,
+  "raiderHp": 2,
+  "towerHp": 2,
+  "towerRange": 2,
+  "towerDamage": 1,
   "forecastTurns": 3,
   "maxHeight": 3,
-  "tide": [0, 0, 1, 1, 2, 2, 1, 1]
+  "tide": [0, 0, 1, 1, 2, 2, 1, 1],
+  "deck": ["fell", "fell", "quarry", "quarry", "arrowTower", "arrowTower", "arrowTower", "shoreUp", "shoreUp", "dredge"]
 }

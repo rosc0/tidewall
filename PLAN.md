@@ -145,5 +145,5 @@ A Unity version would be a rewrite in C#, to try after the web game is fun. It m
 ## Build notes
 
 - Milestone 1 uses esbuild for the build and Node's test runner (not Vite and Vitest), because packages could not be installed when it was written. Either can be swapped in later.
-- Dig and Raise are stand-ins for cards until milestone 2.
+- Milestones 1 and 2 are built. Cards are in `src/data/cards.json`, balance in `src/data/config.json`.
 - Commands: `npm test`, `npm run typecheck`, `npm run build`, `npm run e2e`.

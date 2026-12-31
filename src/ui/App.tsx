@@ -1,10 +1,12 @@
 import { useState } from 'react';
+import cardData from '../data/cards.json';
 import config from '../data/config.json';
 import level from '../data/level.json';
-import { canTarget, createGame, intents, isFlooded, reduce, same, waterAt } from '../rules/game.ts';
-import type { Point } from '../rules/types.ts';
+import { canAfford, canPlay, createGame, intents, isFlooded, keyOf, range, reduce, same, shots, waterAt } from '../rules/game.ts';
+import type { Cards, Point } from '../rules/types.ts';
 
-type Tool = 'dig' | 'raise';
+const cards = cardData as Cards;
+const newSeed = () => Number(new URLSearchParams(location.search).get('seed') ?? Date.now() % 1e9);
 
 function arrow(from: Point, to: Point) {
   if (to.y > from.y) return '↓';
@@ -13,33 +15,42 @@ function arrow(from: Point, to: Point) {
 }
 
 export function App() {
-  const [game, setGame] = useState(() => createGame(config, level));
-  const [tool, setTool] = useState<Tool>('dig');
+  const [game, setGame] = useState(() => createGame(config, cards, level, newSeed()));
+  const [selected, setSelected] = useState<number | null>(null);
   const [preview, setPreview] = useState<Point | null>(null);
   const plan = intents(game);
+  const hits = shots(game);
+  const card = selected === null ? null : cards[game.hand[selected]];
   const playing = game.status === 'playing';
 
-  function tap(at: Point) {
-    if (!canTarget(game, tool, at)) return setPreview(null);
-    if (!preview || !same(preview, at)) return setPreview(at);
-    setGame(reduce(game, { type: tool, at }));
+  function clear() {
+    setSelected(null);
     setPreview(null);
   }
 
-  function restart() {
-    setGame(createGame(config, level));
-    setPreview(null);
+  function tap(at: Point) {
+    if (selected === null || !canPlay(game, selected, at)) return setPreview(null);
+    if (!preview || !same(preview, at)) return setPreview(at);
+    setGame(reduce(game, { type: 'play', card: selected, at }));
+    clear();
   }
+
+  const hint = !card ? 'Pick a card.'
+    : !canAfford(game, game.hand[selected!]) ? 'Not enough energy or resources.'
+    : preview ? 'Tap the tile again to confirm.' : `${card.text} Tap a lit tile.`;
 
   return (
     <main>
       <header>
         <h1>Tidewall</h1>
-        <span data-testid="hp">Lighthouse {Math.max(game.hp, 0)}</span>
+        <span data-testid="hp">🗼 {Math.max(game.hp, 0)}</span>
+        <span data-testid="wood">🪵 {game.wood}</span>
+        <span data-testid="stone">🪨 {game.stone}</span>
+        <span data-testid="energy">⚡ {game.energy}</span>
         <span data-testid="turn">Turn {game.turn + 1}</span>
       </header>
 
-      <p className="tide">
+      <p>
         Water {waterAt(config, game.turn)}, then{' '}
         {Array.from({ length: config.forecastTurns }, (_, i) => waterAt(config, game.turn + i + 1)).join(' → ')}
       </p>
@@ -49,21 +60,30 @@ export function App() {
           row.map((height, x) => {
             const at = { x, y };
             const raider = game.raiders.find((r) => same(r, at));
+            const tower = game.towers.find((t) => same(t, at));
+            const feature = game.features[keyOf(at)];
             const intent = raider && plan.find((i) => i.id === raider.id);
+            const shot = raider ? hits.filter((h) => h.target === raider.id).length : 0;
             const incoming = y === 0 && game.pending.some((p) => p.x === x && p.turn <= game.turn + 1);
             const flooded = isFlooded(game, at);
-            const selected = preview !== null && same(preview, at);
+            const chosen = preview !== null && same(preview, at);
+            const inRange = card?.effects.some((e) => e.type === 'build') && preview && range(preview, at) <= config.towerRange;
             const classes = ['tile', `h${height}`, flooded && 'flooded',
-              !flooded && isFlooded(game, at, game.turn + 1) && 'warning', selected && 'selected'];
+              !flooded && isFlooded(game, at, game.turn + 1) && 'warning',
+              selected !== null && canPlay(game, selected, at) && 'valid', inRange && 'range', chosen && 'selected'];
             const contents = same(at, game.lighthouse) ? '🗼'
-              : raider ? `⚔${intent && intent.type !== 'wait' ? arrow(raider, intent.to) : ''}`
+              : raider ? (shot && !intent ? '💥' : `⚔${intent && intent.type !== 'wait' ? arrow(raider, intent.to) : ''}`)
+              : tower ? '🏹'
+              : feature === 'forest' ? '🌲'
+              : feature === 'rock' ? '🪨'
               : incoming ? '!' : '';
             return (
-              <button key={`${x},${y}`} data-testid={`tile-${x}-${y}`} data-height={height}
+              <button key={keyOf(at)} data-testid={`tile-${x}-${y}`} data-height={height}
                 className={classes.filter(Boolean).join(' ')} onClick={() => tap(at)}
-                aria-label={`Column ${x + 1}, row ${y + 1}, height ${height}${flooded ? ', flooded' : ''}${raider ? ', raider' : ''}`}>
+                aria-label={`Column ${x + 1}, row ${y + 1}, height ${height}${flooded ? ', flooded' : ''}${raider ? ', raider' : ''}${tower ? ', tower' : ''}${feature ? `, ${feature}` : ''}`}>
                 <span className="piece">{contents}</span>
-                <small>{selected ? `${height}→${height + (tool === 'dig' ? -1 : 1)}` : height}</small>
+                {(raider || tower) && <i>{'●'.repeat((raider ?? tower)!.hp)}{shot ? ' 🎯' : ''}</i>}
+                <small>{height}</small>
               </button>
             );
           }),
@@ -72,22 +92,24 @@ export function App() {
 
       {playing ? (
         <footer>
-          {(['dig', 'raise'] as const).map((t) => (
-            <button key={t} aria-pressed={tool === t} onClick={() => { setTool(t); setPreview(null); }}>
-              {t === 'dig' ? 'Dig' : 'Raise'}
-            </button>
-          ))}
-          <button className="end" onClick={() => { setGame(reduce(game, { type: 'endTurn' })); setPreview(null); }}>
-            End turn
-          </button>
-          <p data-testid="actions">
-            {game.actions} actions left. {preview ? 'Tap again to confirm.' : 'Tap a tile to preview.'}
-          </p>
+          <div className="hand">
+            {game.hand.map((id, i) => (
+              <button key={i} data-card={id} aria-pressed={selected === i}
+                className={canAfford(game, id) ? 'card' : 'card dim'}
+                onClick={() => { setSelected(selected === i ? null : i); setPreview(null); }}>
+                <span>{cards[id].icon}</span>
+                <b>{cards[id].name}</b>
+                <small>⚡{cards[id].energy}{cards[id].wood ? ` 🪵${cards[id].wood}` : ''}{cards[id].stone ? ` 🪨${cards[id].stone}` : ''}</small>
+              </button>
+            ))}
+          </div>
+          <p>{hint}</p>
+          <button className="end" onClick={() => { setGame(reduce(game, { type: 'endTurn' })); clear(); }}>End turn</button>
         </footer>
       ) : (
         <footer>
           <p role="status">{game.status === 'won' ? 'You held the lighthouse!' : 'The lighthouse is lost.'}</p>
-          <button className="end" onClick={restart}>Play again</button>
+          <button className="end" onClick={() => { setGame(createGame(config, cards, level, newSeed())); clear(); }}>Play again</button>
         </footer>
       )}
     </main>
