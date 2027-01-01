@@ -1,3 +1,4 @@
+import { forecast } from '../rules/explain.ts';
 import { canPlay, intents, isFlooded, same } from '../rules/game.ts';
 import type { GameState } from '../rules/types.ts';
 
@@ -41,7 +42,7 @@ export const tips: Tip[] = [
     when: (c) => c.game.raiders.length > 0, anchor: (c) => tile(c.game.raiders[0]), button: 'Got it',
   },
   {
-    id: 'tide', title: 'Watch the tide', text: 'This is the water now and for the next three turns. Any ground it covers floods: raiders there drown, and towers there are lost.',
+    id: 'tide', title: 'Watch the tide', text: 'The sea covers all ground below its level, drowning raiders and wrecking towers. Tap a column to see how high it will be.',
     when: () => true, anchor: () => '[data-tip="tide"]', button: 'Got it',
   },
   {
@@ -49,7 +50,7 @@ export const tips: Tip[] = [
     when: (c) => c.selected === null && playable(c.game, 'fell') && !playable(c.game, 'arrowTower'), anchor: () => '[data-card="fell"]',
   },
   {
-    id: 'tower', title: 'Build a tower', text: 'You have enough wood. Towers shoot by themselves every turn, so place them beside a raider’s path, on ground that stays dry.',
+    id: 'tower', title: 'Build a tower', text: 'You have enough wood. Towers shoot by themselves every turn, and reach further from higher ground. Pick a dry tile beside a raider’s path.',
     when: (c) => c.selected === null && playable(c.game, 'arrowTower'), anchor: () => '[data-card="arrowTower"]',
   },
   {
@@ -59,6 +60,14 @@ export const tips: Tip[] = [
   {
     id: 'flood', title: 'This tower is about to flood', text: 'Tiles outlined in blue go under when you end the turn. Shore Up raises a tile and saves what’s on it.',
     when: (c) => floodingTower(c.game) !== undefined, anchor: (c) => tile(floodingTower(c.game)!), button: 'Got it',
+  },
+  {
+    id: 'raise', title: 'Give a tower more height', text: 'Shore Up works under a tower too. On high rock it reaches 3 tiles, does double damage and never floods.',
+    when: (c) => c.selected === null && playable(c.game, 'shoreUp') && c.game.towers.some((t) => c.game.heights[t.y][t.x] < c.game.config.maxHeight), anchor: () => '[data-card="shoreUp"]', button: 'Got it',
+  },
+  {
+    id: 'drown', title: 'The tide will get this one', text: '“Drowns” means the sea covers where it’s heading when you end the turn. Dredge can set this up on purpose.',
+    when: (c) => forecast(c.game).drowned.length > 0, anchor: (c) => tile(c.game.raiders.find((r) => forecast(c.game).drowned.includes(r.id))!), button: 'Got it',
   },
   {
     id: 'swimmer', title: 'A swimmer', text: 'Swimmers cross water and can’t drown. Only towers stop them.',

@@ -6,8 +6,12 @@
   "lighthouseHp": 3,
   "raiderHp": 2,
   "towerHp": 2,
-  "towerRange": 2,
-  "towerDamage": 1,
+  "towerByHeight": [
+    { "range": 1, "damage": 1 },
+    { "range": 1, "damage": 1 },
+    { "range": 2, "damage": 1 },
+    { "range": 3, "damage": 2 }
+  ],
   "forecastTurns": 3,
   "maxHeight": 3,
   "tide": [0, 0, 1, 1, 2, 2, 1, 1],

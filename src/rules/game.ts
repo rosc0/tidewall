@@ -54,26 +54,39 @@ function raiderDistances(s: GameState) {
   return (r: Raider, p: Point = r) => maps.get(r.kind)!.get(keyOf(p)) ?? Infinity;
 }
 
+/** Higher ground lets a tower shoot further, and the highest makes it hit harder. */
+export const towerPower = (s: GameState, p: Point) => s.config.towerByHeight[s.heights[p.y][p.x]];
+
+export interface Shot { from: Tower; target: number; damage: number }
+
 /** Which raider each tower will hit: the one in range closest to the lighthouse. */
-export function shots(s: GameState): { from: Tower; target: number }[] {
+export function shots(s: GameState): Shot[] {
   const at = raiderDistances(s);
   const hp = new Map(s.raiders.map((r) => [r.id, r.hp]));
-  const result: { from: Tower; target: number }[] = [];
+  const result: Shot[] = [];
   for (const tower of s.towers) {
+    const power = towerPower(s, tower);
     const target = s.raiders
-      .filter((r) => hp.get(r.id)! > 0 && range(tower, r) <= s.config.towerRange)
+      .filter((r) => hp.get(r.id)! > 0 && range(tower, r) <= power.range)
       .sort((a, b) => at(a) - at(b) || a.id - b.id)[0];
     if (!target) continue;
-    hp.set(target.id, hp.get(target.id)! - s.config.towerDamage);
-    result.push({ from: tower, target: target.id });
+    hp.set(target.id, hp.get(target.id)! - power.damage);
+    result.push({ from: tower, target: target.id, damage: power.damage });
   }
   return result;
 }
 
+/** Total damage each raider is about to take, by id. */
+export function damageTaken(s: GameState): Map<number, number> {
+  const total = new Map<number, number>();
+  for (const shot of shots(s)) total.set(shot.target, (total.get(shot.target) ?? 0) + shot.damage);
+  return total;
+}
+
 function fire(s: GameState): Raider[] {
-  const hits = shots(s);
+  const damage = damageTaken(s);
   return s.raiders
-    .map((r) => ({ ...r, hp: r.hp - hits.filter((h) => h.target === r.id).length * s.config.towerDamage }))
+    .map((r) => ({ ...r, hp: r.hp - (damage.get(r.id) ?? 0) }))
     .filter((r) => r.hp > 0);
 }
 

@@ -4,7 +4,7 @@ import { PerspectiveCamera } from 'three';
 import cardData from '../src/data/cards.json' with { type: 'json' };
 import config from '../src/data/config.json' with { type: 'json' };
 import level from '../src/data/level.json' with { type: 'json' };
-import { describe, report, whyNotCard, whyNotTile } from '../src/rules/explain.ts';
+import { describe, forecast, forecastText, previewText, report, whyNotCard, whyNotTile } from '../src/rules/explain.ts';
 import { canPlay, createGame, reduce } from '../src/rules/game.ts';
 import type { Cards, GameState, Level } from '../src/rules/types.ts';
 import { fitCamera, framePoints, project, seaLevel, topOf } from '../src/scene/layout.ts';
@@ -35,7 +35,7 @@ test('describes units, ground and floods', () => {
   const s = game();
   assert.match(describe(s, { x: 3, y: 0 }).title, /Raider, 2 health/);
   assert.match(describe(s, { x: 3, y: 0 }).text, /arrow/);
-  assert.match(describe(s, { x: 3, y: 2 }).text, /Never floods/);
+  assert.match(describe({ ...s, turn: 2 }, { x: 2, y: 0 }).text, /Floods in 2 turns/);
   assert.match(describe({ ...s, turn: 3 }, { x: 2, y: 0 }).text, /when you end this turn/);
   assert.match(describe(s, s.lighthouse).text, /3 more hits/);
 });
@@ -107,4 +107,33 @@ test('finishing animations early lands on their end state, in order', () => {
   assert.equal(x, 1);
   assert.deepEqual(order, ['early', 'late']);
   assert.equal(tweens.busy, false);
+});
+
+test('the forecast matches what then happens, all the way through a game', () => {
+  let s = game({ towers: [{ x: 2, y: 4, hp: 2 }, { x: 1, y: 4, hp: 2 }] });
+  while (s.status === 'playing') {
+    const o = forecast(s);
+    const next = end(s);
+    const gone = s.raiders.filter((r) => !next.raiders.some((n) => n.id === r.id)).length;
+    assert.equal(o.shot.length + o.drowned.length, gone);
+    assert.equal(o.flooded.length + o.broken.length, s.towers.length - next.towers.length);
+    assert.equal(o.hits, s.hp - next.hp);
+    assert.equal(forecastText(s) === null, report(s, next) === null);
+    s = next;
+  }
+});
+
+test('dredging under a raider’s path is forecast to drown it', () => {
+  const s = game({ turn: 1, hand: ['dredge'], raiders: [{ id: 1, x: 1, y: 3, hp: 5, kind: 'raider' }] });
+  s.heights[4][1] = 1;
+  assert.deepEqual(forecast(s).drowned, []);
+  assert.match(previewText(s, 0, { x: 1, y: 4 }), /Becomes wet sand\. Floods when you end this turn/);
+  const dug = reduce(s, { type: 'play', card: 0, at: { x: 1, y: 4 } });
+  assert.deepEqual(forecast(dug).drowned, [1]);
+  assert.match(forecastText(dug)!, /1 raider drowns/);
+});
+
+test('a tower preview gives its range and damage', () => {
+  const s = game({ hand: ['arrowTower'], wood: 3 });
+  assert.match(previewText(s, 0, { x: 1, y: 3 }), /Range 2, 1 damage\. /);
 });

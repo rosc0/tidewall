@@ -21,23 +21,25 @@ export function Stats({ game }: { game: GameState }) {
 
 /**
  * The tide now and over the next turns. Each column stacks the three kinds of ground that can flood,
- * in the colours used on the board, with the sea drawn over the ones it covers.
+ * in the colours used on the board, with the sea drawn over the ones it covers. Pressing one shows
+ * that sea on the board.
  */
-export function TideGauge({ game }: { game: GameState }) {
+export function TideGauge({ game, peek, onPeek }: { game: GameState; peek: number | null; onPeek: (turns: number | null) => void }) {
   const { forecastTurns, maxHeight } = game.config;
   const levels = Array.from({ length: forecastTurns + 1 }, (_, i) => waterAt(game.config, game.turn + i));
   const names = ['Now', 'Next', ...levels.slice(2).map((_, i) => `+${i + 2}`)];
   return (
-    <div className="tide" data-tip="tide" role="img" data-testid="tide"
-      aria-label={`Water level ${levels[0]} now, then ${levels.slice(1).join(', ')}`}>
+    <div className="tide" data-tip="tide" role="group" data-testid="tide" aria-label="Tide forecast">
       {levels.map((level, i) => (
-        <div key={i} className={i === 0 ? 'now' : ''}>
-          <div className="column">
+        <button key={i} className={i === 0 ? 'now' : ''} aria-pressed={peek === i}
+          aria-label={`${i === 0 ? 'Water now' : `Water in ${i} ${i === 1 ? 'turn' : 'turns'}`}: level ${level}. Show on the board.`}
+          onClick={() => onPeek(i === 0 || peek === i ? null : i)}>
+          <span className="column">
             {Array.from({ length: maxHeight }, (_, h) => <span key={h} className={`g${h}`} />)}
             <span className="sea" style={{ height: `${(level / maxHeight) * 100}%` }} />
-          </div>
+          </span>
           <small>{names[i]}</small>
-        </div>
+        </button>
       ))}
     </div>
   );

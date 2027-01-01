@@ -13,9 +13,12 @@ export interface Card {
   target: Target; effects: Effect[];
 }
 export type Cards = Record<string, Card>;
+export interface TowerPower { range: number; damage: number }
 export interface Config {
   energy: number; handSize: number; startWood: number; startStone: number;
-  lighthouseHp: number; raiderHp: number; towerHp: number; towerRange: number; towerDamage: number;
+  lighthouseHp: number; raiderHp: number; towerHp: number;
+  /** How far and how hard a tower shoots, by the height of its tile. */
+  towerByHeight: TowerPower[];
   forecastTurns: number; maxHeight: number; tide: number[]; deck: string[];
 }
 /** A swimmer crosses water and cannot drown. */

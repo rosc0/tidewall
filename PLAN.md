@@ -51,7 +51,7 @@ Cards cost energy to play. Buildings also cost wood or stone.
 | --- | --- | --- |
 | Fell | 1 energy | Gain 2 wood, lower a forest tile |
 | Quarry | 1 energy | Gain 2 stone, lower a rock tile |
-| Arrow Tower | 1 energy, 3 wood | 1 damage to one enemy in range each turn |
+| Arrow Tower | 1 energy, 3 wood | Hits one enemy in range each turn. Range 1 on sand, 2 on grass, 3 on high rock, which also doubles damage to 2 |
 | Ballista | 2 energy, 3 wood | 2 damage in a straight line |
 | Breakwater | 1 energy, 2 stone | Wall that keeps its tile dry |
 | Shore Up | 1 energy, 1 stone | Raise a tile by one level |
@@ -146,9 +146,10 @@ A Unity version would be a rewrite in C#, to try after the web game is fun. It m
 
 - Milestone 1 uses esbuild for the build and Node's test runner (not Vite and Vitest), because packages could not be installed when it was written. Either can be swapped in later.
 - Milestones 1, 2 and 5 are built. Cards are in `src/data/cards.json`, balance in `src/data/config.json`.
-- Difficulty (January 2027): raiders land in five growing groups with 2 to 7 health, set per landing in `src/data/level.json`. `npm run simulate` plays the level with bots of different skill; rerun it after changing balance.
+- Difficulty (January 2027): raiders land in six growing groups with 2 to 10 health, set per landing in `src/data/level.json`. `npm run simulate` plays the level with bots of different skill; rerun it after changing balance.
 - Swimmers are built (brought forward from milestone 4), because planning bots could win using only the tide. Mark a landing with `"kind": "swimmer"`.
 - The 3D board uses three.js directly instead of react-three-fiber: one scene class draws a game state and animates to the next, so the rules and React stay unaware of it.
 - Every tile is a real button laid over the 3D picture, so taps, keyboard and screen readers share one path. Without WebGL the same buttons are drawn as a flat board.
 - Size budget: about 230 KB of script and 160 KB of fonts, compressed. The build fails if the script passes 1 MB before compression.
+- Playtest, 1 January 2027: four people all won. They asked for high ground to matter and found flooding unclear. Towers now gain power from height, the level has no free high rock to build on, and the board shows what will drown or flood before the turn ends.
 - Commands: `npm run simulate`, `npm test`, `npm run typecheck`, `npm run build`, `npm run e2e`.

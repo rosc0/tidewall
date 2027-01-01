@@ -6,10 +6,12 @@ const isInt = (n: unknown, min: number, max: number) =>
 /** Returns a list of problems with the data files. Empty means valid. */
 export function validate(config: Config, cards: Cards, level: Level): string[] {
   const errors: string[] = [];
-  const positive = ['energy', 'handSize', 'lighthouseHp', 'raiderHp', 'towerHp', 'towerRange',
-    'towerDamage', 'forecastTurns', 'maxHeight'] as const;
+  const positive = ['energy', 'handSize', 'lighthouseHp', 'raiderHp', 'towerHp', 'forecastTurns', 'maxHeight'] as const;
   for (const key of positive) {
     if (!isInt(config[key], 1, 99)) errors.push(`config.${key} must be a positive whole number`);
+  }
+  if (config.towerByHeight.length !== config.maxHeight + 1 || !config.towerByHeight.every((t) => isInt(t.range, 1, 9) && isInt(t.damage, 0, 9))) {
+    errors.push('config.towerByHeight needs a range and damage for every height');
   }
   if (!config.tide.length || !config.tide.every((t) => isInt(t, 0, config.maxHeight))) {
     errors.push('config.tide must list water levels between 0 and maxHeight');

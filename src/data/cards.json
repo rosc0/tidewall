@@ -3,10 +3,10 @@
     "effects": [{ "type": "gain", "resource": "wood", "amount": 2 }, { "type": "clear" }, { "type": "height", "delta": -1 }] },
   "quarry": { "name": "Quarry", "icon": "pick", "text": "Gain 2 stone from a rock. The tile drops a level.", "energy": 1, "target": "rock",
     "effects": [{ "type": "gain", "resource": "stone", "amount": 2 }, { "type": "clear" }, { "type": "height", "delta": -1 }] },
-  "arrowTower": { "name": "Tower", "icon": "tower", "text": "Shoots 1 damage a turn, up to 2 tiles away.", "energy": 1, "wood": 3, "target": "empty",
+  "arrowTower": { "name": "Tower", "icon": "tower", "text": "Shoots every turn. Higher ground means more range.", "energy": 1, "wood": 3, "target": "empty",
     "effects": [{ "type": "build" }] },
-  "shoreUp": { "name": "Shore Up", "icon": "raise", "text": "Raise a tile one level, out of the water.", "energy": 1, "stone": 1, "target": "land",
+  "shoreUp": { "name": "Shore Up", "icon": "raise", "text": "Raise a tile one level, even under a tower.", "energy": 1, "stone": 1, "target": "land",
     "effects": [{ "type": "height", "delta": 1 }] },
-  "dredge": { "name": "Dredge", "icon": "lower", "text": "Lower an empty tile one level, so it floods sooner.", "energy": 1, "target": "empty",
+  "dredge": { "name": "Dredge", "icon": "lower", "text": "Lower an empty tile so it floods sooner. Good for drowning raiders.", "energy": 1, "target": "empty",
     "effects": [{ "type": "height", "delta": -1 }] }
 }

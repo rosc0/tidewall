@@ -3,12 +3,14 @@ import assert from 'node:assert/strict';
 import cardData from '../src/data/cards.json' with { type: 'json' };
 import config from '../src/data/config.json' with { type: 'json' };
 import level from '../src/data/level.json' with { type: 'json' };
-import { canPlay, createGame, intents, isFlooded, reduce, waterAt } from '../src/rules/game.ts';
+import { canPlay, createGame, intents, isFlooded, reduce, shots, towerPower, waterAt } from '../src/rules/game.ts';
 import { bots, playGame } from '../scripts/simulate.ts';
 import { validate } from '../src/rules/validate.ts';
 import type { Cards, Config, GameState, Level, Point } from '../src/rules/types.ts';
 
 const cards = cardData as Cards;
+/** Towers that hit for nothing. */
+const harmless = { towerByHeight: config.towerByHeight.map((t) => ({ ...t, damage: 0 })) };
 const cfg: Config = { ...config, lighthouseHp: 2, tide: [0] };
 const flat = (spawns: Level['spawns'] = [{ turn: 99, x: 1 }], h = 2): Level => ({
   heights: Array.from({ length: 5 }, () => [h, h, h]), lighthouse: { x: 1, y: 4 }, forests: [], rocks: [], spawns,
@@ -23,6 +25,7 @@ test('validation catches bad data', () => {
   assert.ok(validate({ ...cfg, deck: ['nope'] }, cards, flat()).length);
   assert.ok(validate(cfg, cards, flat([{ turn: 0, x: 9 }])).length);
   assert.ok(validate(cfg, cards, flat(undefined, 7)).length);
+  assert.ok(validate({ ...cfg, towerByHeight: [] }, cards, flat()).length);
   assert.ok(validate(cfg, cards, flat([{ turn: 0, x: 1, hp: 0 }])).length);
   assert.ok(validate(cfg, cards, flat([{ turn: 0, x: 1, kind: 'whale' as 'raider' }])).length);
 });
@@ -82,7 +85,7 @@ test('a tower shoots a raider dead over two turns', () => {
 
 test('a raider attacks a tower that blocks the only path', () => {
   const lv: Level = { ...flat([{ turn: 0, x: 1 }]), forests: [{ x: 0, y: 1 }, { x: 2, y: 1 }] };
-  const s = play(game(lv, { ...cfg, startWood: 3, towerDamage: 0 }), 'arrowTower', { x: 1, y: 1 });
+  const s = play(game(lv, { ...cfg, startWood: 3, ...harmless }), 'arrowTower', { x: 1, y: 1 });
   assert.deepEqual(intents(s), [{ id: 1, type: 'attack', to: { x: 1, y: 1 } }]);
   assert.equal(end(end(s)).towers.length, 0);
 });
@@ -100,7 +103,7 @@ test('raiders move as shown, then attack the lighthouse until it falls', () => {
 test('a rising tide drowns raiders and towers on low ground', () => {
   const lv = flat([{ turn: 0, x: 1 }], 1);
   lv.heights[4][1] = 3;
-  let s = game(lv, { ...cfg, tide: [0, 2], startWood: 3, towerDamage: 0 });
+  let s = game(lv, { ...cfg, tide: [0, 2], startWood: 3, ...harmless });
   s = end(play(s, 'arrowTower', { x: 0, y: 2 }));
   assert.equal(s.raiders.length, 0);
   assert.equal(s.towers.length, 0);
@@ -132,7 +135,7 @@ test('swimmers land in and cross water that stops and drowns raiders', () => {
 });
 
 test('the tide alone cannot win the shipped level', () => {
-  const s = playGame({ ...config, towerDamage: 0 }, cards, level as Level, bots.strong, 1);
+  const s = playGame({ ...config, ...harmless }, cards, level as Level, bots.strong, 1);
   assert.equal(s.status, 'lost');
 });
 
@@ -143,4 +146,21 @@ test('random play rarely wins the shipped level', () => {
 
 test('towers cannot block the landing beach', () => {
   assert.equal(canPlay({ ...game(), hand: ['arrowTower'] }, 0, { x: 0, y: 0 }), false);
+});
+
+test('higher ground gives a tower more range and, at the top, more damage', () => {
+  const at = (h: number, y: number) => shots({
+    ...game(flat(undefined, h)), towers: [{ x: 1, y: 3, hp: 2 }], raiders: [{ id: 1, x: 1, y, hp: 9, kind: 'raider' }],
+  });
+  assert.equal(at(1, 2).length, 1);
+  assert.equal(at(1, 1).length, 0);
+  assert.equal(at(2, 1)[0].damage, 1);
+  assert.equal(at(2, 0).length, 0);
+  assert.equal(at(3, 0)[0].damage, 2);
+});
+
+test('shoring up under a tower gives it the higher ground', () => {
+  let s = { ...game(flat(), { ...cfg, startWood: 3, startStone: 1 }) };
+  s = play(play(s, 'arrowTower', { x: 0, y: 2 }), 'shoreUp', { x: 0, y: 2 });
+  assert.deepEqual(towerPower(s, s.towers[0]), { range: 3, damage: 2 });
 });

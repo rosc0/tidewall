@@ -2,7 +2,7 @@ import {
   Color, DirectionalLight, Group, HemisphereLight, type Material, Mesh, type Object3D, PCFShadowMap,
   PerspectiveCamera, Scene, Vector3, WebGLRenderer,
 } from 'three';
-import { intents, isFlooded, keyOf, same, shots, waterAt } from '../rules/game.ts';
+import { damageTaken, intents, isFlooded, keyOf, same, shots, waterAt } from '../rules/game.ts';
 import type { GameState, Point, Raider, RaiderKind } from '../rules/types.ts';
 import { fitCamera, framePoints, project, type Rect, seaLevel, surfaceOf, tileCorners, topOf, toWorld } from './layout.ts';
 import {
@@ -59,6 +59,7 @@ export class BoardScene {
   private last = 0;
   private clock = 0;
   private run = 0;
+  private peeking = false;
 
   constructor(canvas: HTMLCanvasElement, private still: boolean, private onSettled: () => void) {
     try {
@@ -112,6 +113,8 @@ export class BoardScene {
   sync(next: GameState, run: number) {
     const prev = this.state;
     this.tweens.finish();
+    if (prev && this.peeking) this.water.level = seaLevel(waterAt(prev.config, prev.turn));
+    this.peeking = false;
     this.state = next;
     const fresh = !prev || run !== this.run;
     this.run = run;
@@ -196,9 +199,8 @@ export class BoardScene {
   private playTurn(prev: GameState, next: GameState) {
     let at = 0;
     const hits = shots(prev);
-    const damage = new Map<number, number>();
+    const damage = damageTaken(prev);
     for (const [i, shot] of hits.entries()) {
-      damage.set(shot.target, (damage.get(shot.target) ?? 0) + prev.config.towerDamage);
       const target = prev.raiders.find((r) => r.id === shot.target)!;
       this.shoot(toWorld(prev, shot.from, surfaceOf(prev, shot.from) + 0.7), toWorld(prev, target, surfaceOf(prev, target) + 0.3), i * 0.07);
     }
@@ -348,6 +350,18 @@ export class BoardScene {
         this.boats.add(boat);
       }
     });
+  }
+
+  /** Shows the sea as it will be some turns ahead. Null brings back the present. */
+  peek(turns: number | null) {
+    const s = this.state;
+    if (!s || (turns === null && !this.peeking)) return;
+    this.tweens.finish();
+    this.peeking = turns !== null;
+    const from = this.water.level;
+    const to = seaLevel(waterAt(s.config, s.turn + (turns ?? 0)));
+    this.tweens.add(0, 0.5, (t) => { this.water.level = from + (to - from) * ease(t); });
+    if (this.still || !this.works) this.tweens.finish();
   }
 
   // ---- Highlights ----

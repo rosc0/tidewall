@@ -39,8 +39,9 @@ header h1 { display: none; }
 
 /* ---- Tide gauge ---- */
 .tide { grid-area: tide; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-.tide > div { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 6px; opacity: .85; }
-.tide > .now { opacity: 1; font-weight: 700; }
+.tide > button { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 6px; padding: 5px 3px; border-radius: 8px; text-align: left; }
+.tide > [aria-pressed='true'] { background: var(--mist); color: var(--ink); }
+.tide > .now { font-weight: 700; }
 .tide small { font-size: .8rem; line-height: 1; min-width: 2.3em; }
 .column { position: relative; display: flex; flex-direction: column-reverse; height: 30px; border-radius: 4px; overflow: hidden; }
 .column > span { flex: 1; }
@@ -66,6 +67,7 @@ header h1 { display: none; }
 .badge .icon { width: .85em; height: .85em; }
 .badge.swimmer { background: var(--swimmer); }
 .badge.tower { background: var(--ink); }
+.badge.sea { background: #1b6fa8; padding-inline: 6px; }
 .badge.landing { opacity: .8; }
 .badge em { display: inline-flex; align-items: center; gap: 2px; margin: -1px -6px -1px 3px; padding: 1px 6px 1px 4px; border-radius: 0 9px 9px 0; font-style: normal; background: var(--lamp); color: var(--ink); }
 .badge.doomed { background: var(--ink); }
@@ -136,7 +138,7 @@ dialog .keys { margin-top: 10px; display: none; }
   .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .stat { font-size: 1.35rem; }
   .tide { margin-top: 8px; }
-  .tide > div { grid-template-columns: 1fr; gap: 5px; }
+  .tide > button { grid-template-columns: 1fr; gap: 5px; }
   .tide small { text-align: center; min-width: 0; }
   .column { height: 74px; border-radius: 6px; }
   .stage { margin: 14px 4px; }

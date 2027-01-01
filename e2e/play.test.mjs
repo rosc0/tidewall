@@ -86,6 +86,16 @@ test('taps explain themselves', async (t) => {
   assert.match(await page.getByTestId('popup').textContent(), /Raider, 2 health/);
 });
 
+test('the tide gauge previews the sea without using a turn', async (t) => {
+  const { page, press } = await open(t, sizes.phone, { touch: true });
+  await press(page.getByRole('button', { name: 'Play without tips' }));
+  await press(page.getByRole('button', { name: 'Water in 3 turns' }));
+  assert.match(await page.getByRole('status').textContent(), /The sea in 3 turns/);
+  await press(page.getByRole('button', { name: 'Water now' }));
+  await settle(page);
+  assert.equal(await page.getByTestId('turn').textContent(), 'Turn 1');
+});
+
 test('works from the keyboard', async (t) => {
   const { page } = await open(t, sizes.desktop);
   await page.getByRole('button', { name: 'Play without tips' }).click();
