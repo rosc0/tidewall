@@ -9,11 +9,12 @@
     "typecheck": "tsc --noEmit",
     "e2e": "npm run build && node --test e2e/*.test.mjs"
   },
-  "dependencies": { "react": "19.2.8", "react-dom": "19.2.8" },
+  "dependencies": { "react": "19.2.8", "react-dom": "19.2.8", "three": "0.188.0" },
   "devDependencies": {
     "@types/node": "^22",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/three": ">=0.184.0 <1",
     "esbuild": "0.28.2",
     "playwright": "1.63.0",
     "tsx": "4.23.15",

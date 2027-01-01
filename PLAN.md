@@ -114,7 +114,7 @@ The game should be easy to change, fully tested and run well on both desktop and
 2. **Cards:** draw, energy, gathering and building with the 10-card deck.
 3. **Run:** waves, rewards, win and loss. Playtest here.
 4. **Depth:** more cards, enemies, salvage upgrades and the boss.
-5. **Look and feel:** three.js board, water animation, sound.
+5. **Look and feel** (built January 2027, ahead of 3 and 4): three.js board, rising water, animated turns, teaching pop-ups. Sound is still to do.
 
 ## Later experiment: Unity port
 
@@ -145,7 +145,10 @@ A Unity version would be a rewrite in C#, to try after the web game is fun. It m
 ## Build notes
 
 - Milestone 1 uses esbuild for the build and Node's test runner (not Vite and Vitest), because packages could not be installed when it was written. Either can be swapped in later.
-- Milestones 1 and 2 are built. Cards are in `src/data/cards.json`, balance in `src/data/config.json`.
+- Milestones 1, 2 and 5 are built. Cards are in `src/data/cards.json`, balance in `src/data/config.json`.
 - Difficulty (January 2027): raiders land in five growing groups with 2 to 7 health, set per landing in `src/data/level.json`. `npm run simulate` plays the level with bots of different skill; rerun it after changing balance.
 - Swimmers are built (brought forward from milestone 4), because planning bots could win using only the tide. Mark a landing with `"kind": "swimmer"`.
+- The 3D board uses three.js directly instead of react-three-fiber: one scene class draws a game state and animates to the next, so the rules and React stay unaware of it.
+- Every tile is a real button laid over the 3D picture, so taps, keyboard and screen readers share one path. Without WebGL the same buttons are drawn as a flat board.
+- Size budget: about 230 KB of script and 160 KB of fonts, compressed. The build fails if the script passes 1 MB before compression.
 - Commands: `npm run simulate`, `npm test`, `npm run typecheck`, `npm run build`, `npm run e2e`.
